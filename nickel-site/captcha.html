@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>NICKEL security check</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        background: #081715;
+        color: #f8f5ef;
+        font: 14px system-ui;
+        text-align: center;
+      }
+      p {
+        margin: 6px;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: #6ee7b7;
+        color: #081715;
+        min-height: 44px;
+        padding: 8px 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="widget"></div>
+      <p role="status">Checking your connection…</p>
+      <button hidden type="button">Retry</button>
+    </main>
+    <script>
+      const statusLine = document.querySelector("p"),
+        retry = document.querySelector("button");
+      const hosts = [
+        "https://nickelchoice.com",
+        "https://www.nickelchoice.com",
+        "https://nickel-coaching.haleaccordion3.chatgpt.site",
+      ];
+      let parentOrigin, widget, timeout, latest;
+      function deliver(message) {
+        const json = JSON.stringify(message);
+        if (window.ReactNativeWebView)
+          window.ReactNativeWebView.postMessage(json);
+        if (parentOrigin) parent.postMessage(json, parentOrigin);
+      }
+      function notify(type, token) {
+        clearTimeout(timeout);
+        latest = type === "token" ? { type, token } : { type };
+        statusLine.textContent =
+          type === "token"
+            ? "Verified"
+            : type === "expired"
+              ? "Check expired."
+              : "Check failed. Check your connection.";
+        retry.hidden =
+          type === "token" ||
+          !!window.ReactNativeWebView ||
+          window.parent !== window;
+        deliver(latest);
+      }
+      function reset() {
+        latest = null;
+        retry.hidden = true;
+        statusLine.textContent = "Checking your connection…";
+        clearTimeout(timeout);
+        timeout = setTimeout(() => notify("error"), 90000);
+        if (widget !== undefined) turnstile.reset(widget);
+        else location.reload();
+      }
+      window.resetTurnstile = reset;
+      retry.onclick = reset;
+      window.addEventListener("message", (event) => {
+        if (
+          event.source !== parent ||
+          parent === window ||
+          !hosts.includes(event.origin)
+        )
+          return;
+        if (event.data === "nickel:init") {
+          parentOrigin = event.origin;
+          if (latest) deliver(latest);
+        }
+        if (event.origin === parentOrigin && event.data === "nickel:reset")
+          reset();
+      });
+      window.readyWidget = () => {
+        widget = turnstile.render("#widget", {
+          sitekey: "0x4AAAAAAG23z1ifPrBoPSsg",
+          size: "compact",
+          theme: "dark",
+          retry: "never",
+          "refresh-expired": "manual",
+          callback: (token) => notify("token", token),
+          "expired-callback": () => notify("expired"),
+          "timeout-callback": () => notify("expired"),
+          "error-callback": () => {
+            notify("error");
+            return true;
+          },
+        });
+      };
+      window.addEventListener("offline", () => notify("error"));
+      timeout = setTimeout(() => notify("error"), 90000);
+    </script>
+    <script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=readyWidget&amp;render=explicit"
+      async
+      defer
+      onerror="notify('error')"
+    ></script>
+  </body>
+</html>
